@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Science Fair QR Code Attendance</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        background-color: #f2f2f2;
+        padding: 20px;
+    }
+    form {
+        margin-bottom: 30px;
+    }
+    input, button {
+        padding: 10px;
+        margin: 5px;
+        font-size: 16px;
+    }
+    #studentList {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    .student-card {
+        background: white;
+        margin: 10px;
+        padding: 10px;
+        border-radius: 8px;
+        text-align: center;
+        width: 200px;
+    }
+    .student-card img, .student-card canvas {
+        margin-top: 10px;
+    }
+    table {
+        width: 80%;
+        margin: 20px auto;
+        border-collapse: collapse;
+        background: white;
+    }
+    th, td {
+        border: 1px solid #ccc;
+        padding: 10px;
+        text-align: center;
+    }
+    th {
+        background-color: #f4b400;
+        color: white;
+    }
+</style>
+</head>
+<body>
+
+<h1>Science Fair QR Code Attendance</h1>
+
+<!-- Add student form -->
+<form id="studentForm">
+    <input type="text" id="studentName" placeholder="Student Name" required>
+    <input type="text" id="studentID" placeholder="Student ID" required>
+    <button type="submit">Add Student</button>
+</form>
+
+<!-- Student QR code display -->
+<div id="studentList"></div>
+
+<!-- QR code scanner -->
+<h2>Scan QR Code to Mark Attendance</h2>
+<div id="qr-reader" style="width:300px; margin:auto;"></div>
+
+<!-- Attendance table -->
+<table>
+    <thead>
+        <tr>
+            <th>Student ID</th>
+            <th>Name</th>
+            <th>Time</th>
+        </tr>
+    </thead>
+    <tbody id="attendanceTable"></tbody>
+</table>
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+
+<script>
+    // Elements
+    const form = document.getElementById('studentForm');
+    const studentList = document.getElementById('studentList');
+    const table = document.getElementById('attendanceTable');
+
+    // Load students and attendance from localStorage
+    let students = JSON.parse(localStorage.getItem('students')) || [];
+    let attendanceList = JSON.parse(localStorage.getItem('attendanceList')) || [];
+
+    // Display existing students
+    students.forEach(student => addStudentCard(student));
+    attendanceList.forEach(record => addToTable(record));
+
+    // Add student
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('studentName').value.trim();
+        const id = document.getElementById('studentID').value.trim();
+        if(name && id) {
+            const student = {name, id};
+            students.push(student);
+            localStorage.setItem('students', JSON.stringify(students));
+            addStudentCard(student);
+            form.reset();
+        }
+    });
+
+    // Generate student card with QR
+    function addStudentCard(student) {
+        const card = document.createElement('div');
+        card.classList.add('student-card');
+        card.innerHTML = `<h3>${student.name}</h3><p>ID: ${student.id}</p><canvas id="qr-${student.id}"></canvas>`;
+        studentList.appendChild(card);
+        QRCode.toCanvas(document.getElementById(`qr-${student.id}`), student.id, error => {
+            if(error) console.error(error);
+        });
+    }
+
+    // Add to attendance table
+    function addToTable(record) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${record.id}</td><td>${record.name}</td><td>${record.time}</td>`;
+        table.appendChild(row);
+    }
+
+    // Prevent duplicate attendance
+    function isDuplicate(id) {
+        return attendanceList.some(record => record.id === id);
+    }
+
+    // QR Code Scanner
+    function onScanSuccess(decodedText) {
+        const studentID = decodedText.trim();
+        const student = students.find(s => s.id === studentID);
+        if(student) {
+            if(isDuplicate(studentID)) {
+                alert("Student already marked present!");
+                return;
+            }
+            const time = new Date().toLocaleTimeString();
+            const record = {id: studentID, name: student.name, time};
+            attendanceList.push(record);
+            localStorage.setItem('attendanceList', JSON.stringify(attendanceList));
+            addToTable(record);
+        } else {
+            alert("Student not found!");
+        }
+    }
+
+    let html5QrcodeScanner = new Html5QrcodeScanner("qr-reader", { fps: 10, qrbox: 250 });
+    html5QrcodeScanner.render(onScanSuccess);
+</script>
+</body>
+</html>
